@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NWO Memecoin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+      body {
+        background-color: #121212;
+        color: #e0e0e0;
+        font-family: sans-serif;
+      }
+      .container {
+        min-height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+      }
+      .ctrl-button {
+        background-color: #e50914; /* Netflix red */
+        color: white;
+        padding: 2rem 4rem;
+        font-size: 3rem;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        transition: transform 0.1s ease-in-out;
+      }
+      .ctrl-button:hover {
+        transform: scale(1.05);
+      }
+      .ctrl-button:active {
+        transform: scale(0.95);
+      }
+      .status-text {
+          margin-top: 1rem;
+      }
+    </style>
+</head>
+<body>
+    <div class="container">
+      <div class="row">
+        <div class="col-12">
+          <h1 class="display-3 fw-bold">NWO Memecoin</h1>
+          <p class="lead mb-4">Click the CTRL button to claim your $NWO!</p>
+          <button id="ctrlButton" class="ctrl-button shadow-lg">
+            CTRL
+          </button>
+          <p id="statusMessage" class="status-text fw-bold"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal fade" id="claimModal" tabindex="-1" aria-labelledby="claimModalLabel" aria-hidden="true">
+      <div class="modal-dialog">
+        <div class="modal-content bg-dark text-white">
+          <div class="modal-header border-0">
+            <h5 class="modal-title" id="claimModalLabel">Claim Your $NWO</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <p>You've successfully tweeted! Now, connect your wallet and enter your X username to claim your tokens.</p>
+            <div class="mb-3">
+              <label for="twitterUsername" class="form-label">X (Twitter) Username</label>
+              <input type="text" class="form-control" id="twitterUsername" placeholder="@your_username">
+            </div>
+          </div>
+          <div class="modal-footer border-0 d-flex justify-content-between">
+            <button id="connectWalletBtn" type="button" class="btn btn-primary">Connect Wallet</button>
+            <button id="claimTokensBtn" type="button" class="btn btn-success" disabled>Claim Tokens</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.7.0/dist/web3.min.js"></script>
+    
+    <script>
+      // You must replace these with your actual deployed contract address and ABI
+      const CONTRACT_ADDRESS = "0xYourContractAddressHere"; 
+      const CONTRACT_ABI = [
+          // Paste your ABI here.
+          {
+            "inputs": [
+              { "internalType": "string", "name": "_twitterUsername", "type": "string" }
+            ],
+            "name": "claimTokens",
+            "outputs": [],
+            "stateMutability": "nonpayable",
+            "type": "function"
+          }
+      ];
+
+      let web3;
+      let accounts;
+      let contract;
+
+      const ctrlButton = document.getElementById('ctrlButton');
+      const statusMessage = document.getElementById('statusMessage');
+      const claimModal = new bootstrap.Modal(document.getElementById('claimModal'));
+      const connectWalletBtn = document.getElementById('connectWalletBtn');
+      const twitterUsernameInput = document.getElementById('twitterUsername');
+      const claimTokensBtn = document.getElementById('claimTokensBtn');
+
+      // This is a placeholder for your backend API endpoint. 
+      const BACKEND_API_URL = "https://your-backend-api.com/verify-tweet";
+
+      // Step 1: Handle the initial CTRL button click
+      ctrlButton.addEventListener('click', () => {
+          statusMessage.textContent = "Opening X to post your tweet...";
+
+          const tweetText = encodeURIComponent("I'm claiming my $NWO and joining the New World Order! #NWO #memecoin #crypto");
+          const twitterLink = `https://twitter.com/intent/tweet?text=${tweetText}`;
+          
+          window.open(twitterLink, '_blank');
+
+          setTimeout(() => {
+              claimModal.show();
+          }, 2000); 
+      });
+
+      // Step 2: Handle "Connect Wallet" button inside the modal
+      connectWalletBtn.addEventListener('click', async () => {
+          if (window.ethereum) {
+              try {
+                  web3 = new Web3(window.ethereum);
+                  await window.ethereum.request({ method: 'eth_requestAccounts' });
+                  accounts = await web3.eth.getAccounts();
+                  
+                  statusMessage.textContent = `Wallet connected: ${accounts[0].substring(0, 6)}...`;
+                  connectWalletBtn.textContent = "Wallet Connected";
+                  connectWalletBtn.disabled = true;
+                  claimTokensBtn.disabled = false;
+
+                  contract = new web3.eth.Contract(CONTRACT_ABI, CONTRACT_ADDRESS);
+
+              } catch (error) {
+                  statusMessage.textContent = "Connection failed. Please try again.";
+                  console.error(error);
+              }
+          } else {
+              statusMessage.textContent = "Please install MetaMask!";
+          }
+      });
+
+      // Step 3: Handle "Claim Tokens" button
+      claimTokensBtn.addEventListener('click', async () => {
+          const twitterUsername = twitterUsernameInput.value.trim();
+          if (!twitterUsername) {
+              alert("Please enter your X (Twitter) username.");
+              return;
+          }
+
+          claimTokensBtn.disabled = true;
+          claimTokensBtn.textContent = "Claiming...";
+
+          try {
+              const response = await fetch(BACKEND_API_URL, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                      twitterUsername: twitterUsername,
+                      walletAddress: accounts[0]
+                  })
+              });
+
+              const result = await response.json();
+              
+              if (result.success) {
+                  const tx = await contract.methods.claimTokens(twitterUsername).send({ from: accounts[0] });
+
+                  statusMessage.textContent = "Tokens claimed successfully! Check your wallet.";
+                  console.log("Transaction Hash:", tx.transactionHash);
+                  claimModal.hide();
+
+              } else {
+                  statusMessage.textContent = `Error: ${result.message}`;
+                  claimTokensBtn.disabled = false;
+              }
+
+          } catch (error) {
+              statusMessage.textContent = "Claiming failed. Please try again.";
+              console.error("Claiming Error:", error);
+              claimTokensBtn.disabled = false;
+          }
+      });
+    </script>
+
+</body>
+</html>
